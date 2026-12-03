@@ -161,7 +161,7 @@ Product information includes attributes such as:
 - Description
 - Stock information
 
-Products can be managed through the application interface, allowing users to maintain a centralized inventory catalogue.
+Products can be managed by the manager through the API, allowing users to maintain a centralized inventory catalogue.
 
 ### 6.3 Location Management
 
@@ -240,7 +240,7 @@ There is no self-registration. Accounts are created by an administrator (see [7.
 
 Email addresses are not case-sensitive. A wrong password, an unknown email and a disabled account all show the same "incorrect" message. Sessions last 8 hours. After that, or if your account is disabled, the app returns you to the login page.
 
-![Login page](images/screenshots/login.png) <!-- TODO -->
+![Login page](images/screenshots/login.png)
 
 ### 7.3 Stock Dashboard
 
@@ -251,7 +251,7 @@ The **Stock Dashboard** at the top of the page shows two counts:
 
 Select either count to show the matching items. Pairs with no threshold are never counted as low stock.
 
-![Stock dashboard](images/screenshots/dashboard.png) <!-- TODO -->
+![Stock dashboard](images/screenshots/dashboard.png)
 
 ### 7.4 Viewing and Searching Inventory
 
@@ -260,7 +260,7 @@ The **Inventory** table lists the current quantity of each product at each locat
 - Type in **Search by product name or SKU** to filter as you type.
 - Choose a location in the **Location** dropdown to show one location only, or **All Locations**.
 
-![Inventory table with search and location filter](images/screenshots/inventory.png) <!-- TODO -->
+![Inventory table with search and location filter](images/screenshots/inventory.png)
 
 ### 7.5 Stock Operations
 
@@ -275,8 +275,8 @@ Each operation has its own form. Choose a **Product** and **Location**, enter a 
 
 Each operation either completes fully or not at all. For example, a transfer always updates both locations together. An issue, transfer or negative correction that would take a quantity below zero is rejected with an error message, and no stock changes.
 
-![Stock operation forms](images/screenshots/stock-operations.png) <!-- TODO -->
-![Rejected issue: insufficient stock](images/screenshots/insufficient-stock.png) <!-- TODO -->
+![Stock operation forms](images/screenshots/stock-operations.png)
+![Rejected issue: insufficient stock](images/screenshots/insufficient-stock.png)
 
 ### 7.6 Reorder Thresholds (Manager)
 
@@ -285,7 +285,7 @@ Each operation either completes fully or not at all. For example, a transfer alw
 
 Setting a threshold does not change any quantities or history. It only decides when the pair counts as **Low Stock** on the dashboard.
 
-![Reorder threshold form](images/screenshots/threshold.png) <!-- TODO -->
+![Reorder threshold form](images/screenshots/threshold.png)
 
 ### 7.7 Movement History
 
@@ -297,7 +297,7 @@ Setting a threshold does not change any quantities or history. It only decides w
 
 History is append-only: entries cannot be edited or deleted. A mistake is fixed with a new correction entry, so the full record is always kept. A transfer appears as two rows: one for the source location and one for the destination.
 
-![Movement history](images/screenshots/history.png) <!-- TODO -->
+![Movement history](images/screenshots/history.png)
 
 ### 7.8 Real-Time Updates
 
@@ -311,7 +311,7 @@ To see it:
 
 The two windows can be served by different application replicas; the update still reaches both.
 
-![Two browsers updating in real time](images/screenshots/realtime.png) <!-- TODO: a GIF works well here -->
+![Two browsers updating in real time](images/screenshots/realtime.gif)
 
 ### 7.9 Managing Products, Categories and Locations (Manager, API)
 
@@ -343,8 +343,6 @@ New products and locations appear in the app's dropdowns immediately. A new prod
 | Archive a product / location | `DELETE /api/products/:id`, `DELETE /api/locations/:id` (archived, not deleted, so history is kept) |
 
 SKUs use letters and digits only and are case-sensitive. The full request and response formats are in [docs/api.md](docs/api.md#catalog).
-
-![Creating a product through the API](images/screenshots/api-create-product.png) <!-- TODO: terminal screenshot -->
 
 ### 7.10 Creating User Accounts (Administrator)
 
