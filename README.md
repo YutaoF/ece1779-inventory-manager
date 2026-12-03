@@ -595,7 +595,7 @@ The production deployment consists of two DigitalOcean Droplets connected throug
 
 ## 10. AI Assistance & Verification
 
-Add summary here.
+TODO Add summary here.
 
 Additional examples of AI assistance, limitations, and technical verification are documented in [ai-session.md](ai-session.md).
 
@@ -603,19 +603,23 @@ Additional examples of AI assistance, limitations, and technical verification ar
 
 ### 11.1 Pete Chen — Database and Inventory Operations
 
-Add here.
+TODO Add here.
 
-### 11.2 Justin Zhang — Backend and Security
+### 11.2 Justin Zhang — Backend Foundation, Authentication and Integration
 
-Add here.
+- **Backend foundation:** Created the Express backend skeleton that the other features build on: configuration loading with support for Docker Swarm secret files (`NAME_FILE`), the shared PostgreSQL connection pool, structured JSON request logging with request IDs, a consistent JSON error format, and graceful shutdown on `SIGTERM` for rolling updates.
+- **Health checks:** Implemented `/healthz` (liveness) and `/readyz` (readiness), which reports whether PostgreSQL is reachable and migrated to the required schema version.
+- **Authentication:** Implemented login, logout and current-user endpoints with scrypt password hashing, case-insensitive email lookup, a single response for all failed logins (to prevent account enumeration), and session regeneration on login (to prevent session fixation). Wrote the `create-user.js` script used to create the first manager account. Made `SESSION_SECRET` mandatory in production so all replicas sign sessions with the same secret.
+- **Integration and testing:** Merged the backend, stock-operation and Docker Compose branches into one working build, fixed the tests that broke during the merge, and verified the result against PostgreSQL running in Docker. Wrote unit and database-backed tests for configuration, health checks, error handling, password hashing and authentication, including a test that a session created on one replica is accepted by another.
+- **Documentation:** API conventions (`docs/api.md`) and the backend setup and runtime guide (`backend/README.md`) that the frontend and deployment work were built against.
 
 ### 11.3 Yutao Fu — Frontend and Real-Time Communication
 
-Add here.
+TODO Add here.
 
 ### 11.4 Zavi Jawaid — Containerization and Cloud Deployment
 
-Add here.
+TODO Add here.
 
 ### 11.5 Shared Contributions
 
@@ -623,13 +627,29 @@ All team members contributed to application integration, debugging, project coor
 
 ## 12. Lessons Learned and Concluding Remarks
 
+### Lessons Learned
 
+**One source of truth.** Making PostgreSQL the only place quantities live simplified almost every other design decision. Real-time events carry no data, so a missed or duplicated notification can only cause an extra refresh and never a wrong number. Login sessions are stored in PostgreSQL too, so any replica can serve any user and adding replicas required no application changes.
+
+**Let the database enforce correctness.** Stock changes run in a transaction that locks the affected inventory rows, a `CHECK` constraint rejects negative quantities, and history is append only. Because these rules live in the database rather than in the application code, they hold regardless of how many replicas are running or how many users perform actions at once.
+
+**Agree on contracts before writing code.** Writing down the API conventions, error format and container runtime contract early let the four of us work in parallel on separate branches. Integration still surfaced problems that only appear when everyone's code runs together, such as a test helper importing a function that the merged code no longer exported. Running the full test suite on the integrated branch before merging into `main` caught these bugs before they could affect deployment.
+
+**Production is not development.** Several issues appeared only in the deployed environment. Session cookies are marked `Secure` in production, so login would unknowingly fail until the site was served over HTTPS and the proxy forwarded the original protocol. The database also had to be pinned to the node with its Volume attached, and credentials had to come from Swarm secrets rather than environment files.
+
+### Limitations and Future Work
+
+PostgreSQL runs as a single instance, so the database node, the Swarm manager and the gateway remain single points of failure; our high-availability claims apply to the application level only. With more time, we would add scheduled `pg_dump` backups to DigitalOcean Spaces with a tested restore, and a GitHub Actions pipeline that runs the tests and builds the image on every pull request.
+
+### Concluding Remarks
+
+We set out to replace a shared spreadsheet with a small system people can trust. The result is a replicated, monitored service on DigitalOcean whose stock counts stay correct under concurrent use, whose data survives container restarts and redeployments, and whose changes reach every user in real time. The main takeaway for our team is that cloud-native design is less about any single tool than about deciding where state lives and making every other component disposable around it.
 
 ## 13. Video Demo
 
 The following video demonstrates the application functionality, inventory management workflows, cloud deployment, persistent storage, and Docker Swarm orchestration.
 
-**Video Demo URL:** [Insert video link here]
+**Video Demo URL:** [TODO: Insert video link here]
 
 ## 14. References
 
