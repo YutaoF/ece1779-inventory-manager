@@ -228,75 +228,134 @@ Production credentials are supplied through Docker Swarm secrets rather than bei
 
 ### 7.1 Accessing the Application
 
-The deployed application can be accessed through the following URL:
+Open **https://147-182-144-178.sslip.io** in a web browser. Every page except the login page requires an account.
 
-https://147-182-144-178.sslip.io
+There is no self-registration. Accounts are created by an administrator (see [7.11](#711-creating-user-accounts)). Each account has one of two roles:
 
-Users must authenticate using a valid account before accessing the inventory management features.
+### 7.2 Logging In and Out
 
-### 7.2 Logging In
+1. Enter your **Email** and **Password** and select **Login**.
+2. After signing in, your name and role appear in the header, for example *Team Manager (manager)*.
+3. Select **Logout** in the header to end your session.
 
-1. Open the application URL in a web browser.
-2. Enter the assigned login credentials.
-3. Select the login button.
-4. After successful authentication, the application displays the inventory interface.
+Email addresses are not case-sensitive. A wrong password, an unknown email and a disabled account all show the same "incorrect" message. Sessions last 8 hours. After that, or if your account is disabled, the app returns you to the login page.
 
-*TODO: Insert login page screenshot.*
+![Login page](images/screenshots/login.png) <!-- TODO -->
 
-### 7.3 Managing Products
+### 7.3 Stock Dashboard
 
-1. Navigate to the product management page.
-2. Select the option to create a new product.
-3. Enter the required product information.
-4. Save the product.
-5. Verify that the product appears in the inventory list.
+The **Stock Dashboard** at the top of the page shows two counts:
 
-Users with the appropriate permissions can also modify existing product information.
+- **Low Stock:** product/location pairs whose quantity is above zero but at or below their reorder threshold.
+- **Out of Stock:** pairs with a quantity of zero.
 
-*TODO: Insert product management screenshot.*
+Select either count to show the matching items. Pairs with no threshold are never counted as low stock.
 
-### 7.4 Managing Inventory Locations
+![Stock dashboard](images/screenshots/dashboard.png) <!-- TODO -->
 
-1. Navigate to the location management page.
-2. Create or select a storage location.
-3. Enter the required location information.
-4. Save the changes.
+### 7.4 Viewing and Searching Inventory
 
-Inventory quantities can subsequently be tracked for products at the selected location.
+The **Inventory** table lists the current quantity of each product at each location, with its product number (SKU), name and storage location.
 
-*TODO: Insert location management screenshot.*
+- Type in **Search by product name or SKU** to filter as you type.
+- Choose a location in the **Location** dropdown to show one location only, or **All Locations**.
 
-### 7.5 Performing Stock Operations
+![Inventory table with search and location filter](images/screenshots/inventory.png) <!-- TODO -->
 
-1. Select the required product.
-2. Select the desired inventory operation.
-3. Specify the location and quantity.
-4. Enter any additional required information.
-5. Submit the operation.
-6. Verify that the inventory quantity has been updated.
+### 7.5 Stock Operations
 
-For transfers, both the source and destination locations must be specified.
+Each operation has its own form. Choose a **Product** and **Location**, enter a **Quantity**, then submit. A message under the form confirms the change or explains why it was rejected.
 
-*TODO: Insert stock operation screenshot.*
+| Form | What it does | Who |
+|---|---|---|
+| **Receive Stock** | Adds units at a location | Staff, Manager |
+| **Issue Stock** | Removes units from a location | Staff, Manager |
+| **Transfer Stock** | Moves units from one location (**From**) to another (**To**) in a single step | Staff, Manager |
+| **Stock Correction** | Adjusts a count by a positive or negative amount (**Adjustment (+/−)**) and requires a **Reason** | Manager |
 
-### 7.6 Viewing Movement History
+Each operation either completes fully or not at all. For example, a transfer always updates both locations together. An issue, transfer or negative correction that would take a quantity below zero is rejected with an error message, and no stock changes.
 
-Navigate to the movement history page to review previous inventory operations.
+![Stock operation forms](images/screenshots/stock-operations.png) <!-- TODO -->
+![Rejected issue: insufficient stock](images/screenshots/insufficient-stock.png) <!-- TODO -->
 
-The history provides information about changes made to inventory quantities and allows users to track previous transactions.
+### 7.6 Reorder Thresholds (Manager)
 
-*TODO: Insert movement history screenshot.*
+1. In **Reorder Threshold**, choose a **Product** and **Location**.
+2. Enter a **Threshold** and select **Save Threshold**. Leave the field blank to clear the threshold.
 
-### 7.7 Viewing Real-Time Updates
+Setting a threshold does not change any quantities or history. It only decides when the pair counts as **Low Stock** on the dashboard.
 
-To demonstrate real-time functionality:
+![Reorder threshold form](images/screenshots/threshold.png) <!-- TODO -->
 
-1. Open the application in two separate browser sessions.
-2. Log in using valid accounts.
-3. Perform an inventory operation in the first session.
-4. Observe the updated inventory information in the second session without manually refreshing the page.
+### 7.7 Movement History
 
-*TODO: Insert screenshot demonstrating real-time updates.*
+**Movement History**, at the bottom of the page, lists every stock change, newest first:
+
+- time, product, location and operation
+- the change in quantity and the balance after it
+- the user who made it, and the reason (for corrections)
+
+History is append-only: entries cannot be edited or deleted. A mistake is fixed with a new correction entry, so the full record is always kept. A transfer appears as two rows: one for the source location and one for the destination.
+
+![Movement history](images/screenshots/history.png) <!-- TODO -->
+
+### 7.8 Real-Time Updates
+
+Changes made by one user appear for every other signed-in user without refreshing the page. The dashboard, inventory table and movement history all update.
+
+To see it:
+
+1. Open the app in two browser windows, for example one normal window and one private window, and sign in to each.
+2. Receive, issue or transfer stock in the first window.
+3. Watch the quantity and history update in the second window.
+
+The two windows can be served by different application replicas; the update still reaches both.
+
+![Two browsers updating in real time](images/screenshots/realtime.png) <!-- TODO: a GIF works well here -->
+
+### 7.9 Managing Products, Categories and Locations (Manager, API)
+
+The web interface lists products and locations, but **does not include forms to create or edit them**. Managers do this through the REST API. Every request needs the session cookie from a manager login.
+
+```bash
+URL=https://147-182-144-178.sslip.io
+
+# 1. Sign in as a manager and save the session cookie
+curl -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"email":"manager@example.com","password":"<password>"}' $URL/api/auth/login
+
+# 2. Create a category, then a product in it (use the category id returned)
+curl -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{"name":"Electronics"}' $URL/api/categories
+curl -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{"sku":"A005","name":"Apple Watch","categoryId":"1","description":"44 mm"}' $URL/api/products
+
+# 3. Create a location
+curl -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{"name":"Ottawa Store","description":"Second retail location"}' $URL/api/locations
+```
+
+New products and locations appear in the app's dropdowns immediately. A new product shows up in the Inventory table once it has stock or a threshold at a location.
+
+| Task | Request |
+|---|---|
+| Edit a product / location | `PATCH /api/products/:id`, `PATCH /api/locations/:id` |
+| Archive a product / location | `DELETE /api/products/:id`, `DELETE /api/locations/:id` (archived, not deleted, so history is kept) |
+
+SKUs use letters and digits only and are case-sensitive. The full request and response formats are in [docs/api.md](docs/api.md#catalog).
+
+![Creating a product through the API](images/screenshots/api-create-product.png) <!-- TODO: terminal screenshot -->
+
+### 7.10 Creating User Accounts (Administrator)
+
+There is no sign-up page. An administrator creates accounts with the script in `backend/scripts/`, run inside a running application container:
+
+```bash
+docker exec -it <app-container> node scripts/create-user.js \
+  --email staff@example.com --name "Store Staff" --role staff
+```
+
+`--role` defaults to `manager`. The script prints a generated password once; to choose one instead, set the `NEW_USER_PASSWORD` environment variable. See [backend/README.md](backend/README.md#creating-accounts) for details.
 
 ## 8. Development Guide
 
@@ -566,7 +625,7 @@ All team members contributed to application integration, debugging, project coor
 
 ## 12. Lessons Learned and Concluding Remarks
 
-Add conclusion here.
+
 
 ## 13. Video Demo
 
