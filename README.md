@@ -1,25 +1,578 @@
 # ECE1779 — Cloud Inventory Manager
 
-A cloud-based inventory management system developed as a group project for **ECE1779: Cloud Computing** at the University of Toronto.
+**University of Toronto — ECE1779: Cloud Computing**  
+Fall 2026 | Final Project Report
 
-## Project Overview
+## 1. Team Information
 
-The goal is to build a scalable inventory management application that supports product management, stock tracking, and real-time inventory updates.
+| Name | Student Number | Email |
+|---|---|---|
+| Pete Chen | 1007762832 | petepete.chen@mail.utoronto.ca |
+| Justin Zhang | 1012641535 | just.zhang@mail.utoronto.ca |
+| Yutao Fu | 1012493801 | yutao.fu@mail.utoronto.ca |
+| Zavi Jawaid | 1007926559 | zavi.jawaid@mail.utoronto.ca |
 
-## Planned Tech Stack
+## 2. Motivation
 
-- **Frontend:** React
-- **Backend:** Node.js / Express
-- **Database:** PostgreSQL
-- **Containerization:** Docker / Docker Compose
-- **Cloud Deployment:** DigitalOcean / Docker Swarm
-- **Real-time Communication:** Socket.IO / Redis
-- **CI/CD:** GitHub Actions
+Inventory management is an important part of many businesses, warehouses, and retail operations. Traditional inventory management methods, such as spreadsheets and manual records, can lead to inconsistent inventory information, inaccurate stock quantities, and difficulties coordinating between multiple users. These problems become more significant when multiple employees manage inventory across different locations. Without a centralized system, users may work with outdated information or perform conflicting stock operations. The Cloud Inventory Manager addresses these problems by providing a centralized, cloud-based application that allows users to manage products, track stock quantities, perform inventory operations, and monitor inventory changes. Beyond the application itself, this project provides an opportunity to explore cloud computing concepts such as containerization, service orchestration, persistent storage, load balancing, real-time communication, monitoring, and application security.
 
-## Project Status
+## 3. Objectives
 
-🚧 **Planning Stage** — Project scope, architecture, and team responsibilities are being finalized.
+The main objective of this project was to design, implement, and deploy a functional cloud-native inventory management system.
 
-## Team
+The specific objectives were to:
 
-ECE1779 Cloud Computing — Fall 2026
+- Develop a centralized inventory management application accessible through a web browser.
+- Support inventory management across multiple storage locations.
+- Maintain accurate inventory records when multiple users interact with the system.
+- Implement authentication and role-based access control.
+- Provide real-time inventory updates between connected users.
+- Ensure data persistence across container restarts and application redeployments.
+- Containerize the application and its supporting services using Docker.
+- Deploy and orchestrate the application using Docker Swarm on DigitalOcean.
+- Implement application replication and load balancing.
+- Monitor application health and cloud infrastructure performance.
+- Secure the deployed application using HTTPS and appropriate credential management.
+
+## 4. Technical Stack
+
+| Technology | Purpose |
+|---|---|
+| React | Frontend user interface |
+| Node.js | Backend runtime environment |
+| Express.js | REST API and application logic |
+| PostgreSQL 16 | Persistent relational database |
+| Redis 7 | Communication between application replicas |
+| Socket.IO | Real-time inventory notifications |
+| Docker | Application containerization |
+| Docker Compose | Local multi-container development |
+| Docker Swarm | Cloud orchestration and service replication |
+| Nginx | Reverse proxy and request forwarding |
+| DigitalOcean Droplets | Cloud virtual machines |
+| DigitalOcean Volumes | Persistent database storage |
+| DigitalOcean Container Registry | Application image storage and distribution |
+| DigitalOcean Monitoring | Infrastructure monitoring |
+| Git and GitHub | Version control and team collaboration |
+| Docker Swarm Secrets | Production credential management |
+| HTTPS/TLS | Encrypted client-server communication |
+
+## 5. System Architecture
+
+### 5.1 Architecture Overview
+
+The application follows a multi-tier architecture consisting of a frontend, backend application service, reverse proxy, relational database, and real-time communication service. The React frontend and Express backend are packaged into a single Docker image. PostgreSQL, Redis, and Nginx operate as separate containerized services. The production environment consists of two DigitalOcean Droplets configured as a Docker Swarm cluster, with one manager node and one worker node.
+
+![Planned architecture diagram](https://raw.githubusercontent.com/YutaoF/ece1779-inventory-manager/main/images/architecture.png)
+
+### 5.2 Nginx Reverse Proxy
+
+Nginx acts as the gateway between users and the application service. Incoming requests are forwarded to the replicated application service through the Docker Swarm network. Nginx also supports WebSocket connection forwarding, allowing real-time communication between clients and application replicas. The reverse proxy provides a centralized entry point without requiring users to communicate directly with individual application containers.
+
+### 5.3 Application Service
+
+The application service contains the React frontend and Express backend. The backend handles authentication, authorization, inventory operations, database communication, and real-time notifications. Two application replicas are configured in the Docker Swarm deployment. Incoming requests are distributed between these replicas using Docker Swarm's built-in service load balancing. This allows the application tier to handle multiple users and continue operating if an individual application container fails, provided that the remaining infrastructure is available.
+
+### 5.4 PostgreSQL Database
+
+PostgreSQL is the primary source of truth for the application. It stores persistent information such as user accounts, products, inventory quantities, storage locations, and stock movement records. Database transactions are used to maintain consistency during inventory operations. For example, transferring stock between two locations requires updating both locations as part of a single transaction. PostgreSQL was selected because it provides relational data management, transaction support, and mechanisms for maintaining data integrity.
+
+### 5.5 Redis and Real-Time Communication
+
+Redis supports communication between the application replicas. When an inventory operation occurs, Socket.IO and Redis allow notifications to be distributed across application instances. Connected clients can then retrieve updated inventory information without requiring a manual page refresh.Redis is not the primary inventory database. PostgreSQL remains responsible for maintaining authoritative inventory records.
+
+### 5.6 Persistent Storage
+
+A DigitalOcean Block Storage Volume is attached to the database-hosting Droplet.
+
+The volume is mounted at:
+
+```bash
+/mnt/inventory_postgres_data
+```
+
+The PostgreSQL container uses the following bind mount:
+
+```yaml
+volumes:
+  - /mnt/inventory_postgres_data/postgres:/var/lib/postgresql/data
+```
+
+This separates database storage from the lifecycle of the PostgreSQL container. Consequently, replacing or restarting the database container does not delete the stored inventory records. A Docker Swarm placement constraint ensures that PostgreSQL is scheduled on the node containing the attached volume.
+
+```yaml
+placement:
+  constraints:
+    - node.labels.postgres == true
+```
+
+### 5.7 Docker Swarm Orchestration
+
+Docker Swarm manages the deployment and operation of the containerized services across the two DigitalOcean Droplets.
+
+The production stack consists of the following services:
+
+| Service | Replicas | Responsibility |
+|---|---:|---|
+| inventory_app | 2 | Frontend and backend application |
+| inventory_db | 1 | PostgreSQL database |
+| inventory_redis | 1 | Inter-replica communication |
+| inventory_nginx | 1 | Reverse proxy |
+| **Total** | **5** | |
+
+Docker Swarm provides service discovery, replica management, load balancing, container replacement, and rolling application updates. An overlay network named `inventory_net` enables communication between services running on different nodes. Docker Swarm was selected over Kubernetes because it provides the required orchestration functionality while maintaining a simpler configuration and deployment process for the size of this project.
+
+### 5.8 Monitoring and Observability
+
+Application and infrastructure health can be evaluated using Docker service information, application logs, readiness endpoints, and DigitalOcean monitoring tools.
+
+The following commands are useful for inspecting the deployed system:
+
+```bash
+docker node ls
+docker service ls
+docker stack services inventory
+docker service ps inventory_app
+docker service logs inventory_app --tail 20
+```
+
+The application readiness endpoint provides an additional mechanism for determining whether the application is ready to handle requests.
+
+```bash
+curl -i https://147-182-144-178.sslip.io/readyz
+```
+
+*TODO: Describe the final DigitalOcean monitoring dashboard, configured alerts, alert thresholds, and include screenshots.*
+
+## 6. Application Features
+
+### 6.1 User Authentication and Authorization
+
+The application supports individual user accounts with Manager and Staff roles. Authentication restricts application access to authorized users, while role-based authorization controls which operations each user is permitted to perform. Managers have access to administrative operations, while Staff users primarily perform daily inventory management tasks.
+
+### 6.2 Product Management
+
+The application provides functionality for managing inventory products.
+
+Product information includes attributes such as:
+
+- Stock Keeping Unit (SKU)
+- Product name
+- Category
+- Description
+- Stock information
+
+Products can be managed through the application interface, allowing users to maintain a centralized inventory catalogue.
+
+### 6.3 Location Management
+
+The system supports tracking inventory across multiple storage locations. Instead of maintaining only a single quantity for each product, inventory quantities are associated with individual locations. This allows users to determine where products are stored and transfer inventory between locations.
+
+### 6.4 Stock Operations
+
+The application supports several types of inventory operations:
+
+| Operation | Description |
+|---|---|
+| Receive | Increase stock at a location |
+| Issue | Remove stock from a location |
+| Transfer | Move stock between locations |
+| Correction | Adjust an incorrect inventory quantity |
+
+Inventory operations are processed by the backend and recorded in PostgreSQL. Database transactions help prevent inconsistent inventory quantities during operations involving multiple database updates.
+
+### 6.5 Stock Movement History
+
+Stock movement history provides a record of inventory changes. Users can review previous operations to understand how inventory quantities have changed over time. Maintaining historical records improves accountability and helps identify inventory discrepancies.
+
+### 6.6 Inventory Dashboard and Search
+
+The inventory dashboard provides users with an overview of inventory information and stock availability. Search and filtering functionality helps users locate products and identify inventory items that require attention.
+
+### 6.7 Real-Time Inventory Updates
+
+Real-time communication is one of the advanced features implemented in the project. Socket.IO enables communication between the server and connected clients, while Redis supports notification distribution between application replicas. When inventory information changes, other connected users can receive notifications and retrieve the updated information without manually refreshing the page.
+
+### 6.8 Security Enhancements
+
+Security is the second major advanced feature of the project.
+
+The system incorporates security mechanisms including:
+
+- User authentication.
+- Role-based access control.
+- Password hashing.
+- HTTPS communication.
+- Docker Swarm secrets for production credentials.
+- Internal networking for PostgreSQL and Redis.
+- Backend authorization checks.
+
+Production credentials are supplied through Docker Swarm secrets rather than being directly embedded in the deployment configuration.
+
+### 6.9 Course Requirement Mapping
+
+| Course Requirement | Project Implementation |
+|---|---|
+| Containerization | Docker application and supporting services |
+| Local development | Docker Compose |
+| Relational database | PostgreSQL |
+| Persistent storage | DigitalOcean Block Storage Volume |
+| Cloud deployment | DigitalOcean Droplets |
+| Orchestration | Docker Swarm |
+| Service replication | Two application replicas |
+| Load balancing | Docker Swarm service load balancing |
+| Monitoring | DigitalOcean metrics and application readiness checks |
+| Advanced feature 1 | Socket.IO and Redis real-time updates |
+| Advanced feature 2 | Authentication, authorization, HTTPS, and secrets |
+
+## 7. User Guide
+
+### 7.1 Accessing the Application
+
+The deployed application can be accessed through the following URL:
+
+https://147-182-144-178.sslip.io
+
+Users must authenticate using a valid account before accessing the inventory management features.
+
+### 7.2 Logging In
+
+1. Open the application URL in a web browser.
+2. Enter the assigned login credentials.
+3. Select the login button.
+4. After successful authentication, the application displays the inventory interface.
+
+*TODO: Insert login page screenshot.*
+
+### 7.3 Managing Products
+
+1. Navigate to the product management page.
+2. Select the option to create a new product.
+3. Enter the required product information.
+4. Save the product.
+5. Verify that the product appears in the inventory list.
+
+Users with the appropriate permissions can also modify existing product information.
+
+*TODO: Insert product management screenshot.*
+
+### 7.4 Managing Inventory Locations
+
+1. Navigate to the location management page.
+2. Create or select a storage location.
+3. Enter the required location information.
+4. Save the changes.
+
+Inventory quantities can subsequently be tracked for products at the selected location.
+
+*TODO: Insert location management screenshot.*
+
+### 7.5 Performing Stock Operations
+
+1. Select the required product.
+2. Select the desired inventory operation.
+3. Specify the location and quantity.
+4. Enter any additional required information.
+5. Submit the operation.
+6. Verify that the inventory quantity has been updated.
+
+For transfers, both the source and destination locations must be specified.
+
+*TODO: Insert stock operation screenshot.*
+
+### 7.6 Viewing Movement History
+
+Navigate to the movement history page to review previous inventory operations.
+
+The history provides information about changes made to inventory quantities and allows users to track previous transactions.
+
+*TODO: Insert movement history screenshot.*
+
+### 7.7 Viewing Real-Time Updates
+
+To demonstrate real-time functionality:
+
+1. Open the application in two separate browser sessions.
+2. Log in using valid accounts.
+3. Perform an inventory operation in the first session.
+4. Observe the updated inventory information in the second session without manually refreshing the page.
+
+*TODO: Insert screenshot demonstrating real-time updates.*
+
+## 8. Development Guide
+
+### 8.1 Prerequisites
+
+The following software is required for local development:
+
+- Git
+- Docker Engine or Docker Desktop
+- Docker Compose
+- Node.js and npm, if running development scripts outside Docker
+
+Docker must be running before starting the application.
+
+### 8.2 Repository Structure
+
+```text
+ece1779-inventory-manager/
+├── backend/
+├── db/
+├── docs/
+├── frontend/
+├── images/
+├── nginx/
+├── .env.example
+├── .gitignore
+├── compose.yaml
+├── swarm.yaml
+├── Project Proposal.md
+├── ai-session.md
+└── README.md
+```
+
+| Directory/File | Description |
+|---|---|
+| backend/ | Backend application and Dockerfile |
+| frontend/ | React frontend source code |
+| db/ | Database schema and migrations |
+| nginx/ | Nginx configuration |
+| docs/ | Additional project documentation |
+| images/ | Documentation images and screenshots |
+| compose.yaml | Local Docker Compose configuration |
+| swarm.yaml | Production Docker Swarm configuration |
+| .env.example | Environment configuration template |
+| ai-session.md | AI interaction and verification record |
+
+### 8.3 Clone the Repository
+
+```bash
+git clone https://github.com/YutaoF/ece1779-inventory-manager.git
+
+cd ece1779-inventory-manager
+```
+
+### 8.4 Environment Configuration
+
+Create a local environment configuration file using the provided template.
+
+For Linux or macOS:
+
+```bash
+cp .env.example .env
+```
+
+Configure the required environment variables in the `.env` file.
+
+The main configuration variables include:
+
+| Variable | Description |
+|---|---|
+| POSTGRES_USER | PostgreSQL username |
+| POSTGRES_PASSWORD | PostgreSQL password |
+| POSTGRES_DB | PostgreSQL database name |
+| SESSION_SECRET | Secret used for session security |
+
+The database connection URL and Redis connection URL are configured through Docker Compose.
+
+Sensitive credentials should not be committed to GitHub.
+
+### 8.5 Build and Start the Application
+
+From the repository root, execute:
+
+```bash
+docker compose up -d --build
+```
+
+This builds the application image and starts the following services:
+
+- Application
+- PostgreSQL
+- Redis
+- Nginx
+
+Verify that the containers are running:
+
+```bash
+docker compose ps
+```
+
+View logs for all services:
+
+```bash
+docker compose logs -f
+```
+
+### 8.6 Database Initialization
+
+PostgreSQL runs as a separate Docker container. Database schema and migration files are stored in the `db/` directory. The database must be initialized using the provided migration scripts before the application can be used.
+
+Access the PostgreSQL container using:
+
+```bash
+docker compose exec db sh
+```
+
+Connect to PostgreSQL:
+
+```bash
+psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+```
+
+The following command can be used within PostgreSQL to inspect the available tables:
+
+```sql
+\dt
+```
+
+*TODO: Insert the exact migration commands required to initialize a fresh database and create the initial Manager and Staff accounts.*
+
+### 8.7 Local Persistent Storage
+
+Docker Compose defines two named volumes:
+
+```yaml
+volumes:
+  postgres_data:
+  redis_data:
+```
+
+The PostgreSQL volume stores database records independently of the database container.
+
+Redis also uses a named volume and append-only persistence.
+
+The volumes can be inspected using:
+
+```bash
+docker volume ls
+```
+
+Stopping the application using the following command preserves the named volumes:
+
+```bash
+docker compose down
+```
+
+**Warning:** Running `docker compose down -v` removes the associated named volumes and may permanently delete local database records.
+
+### 8.8 Accessing the Local Application
+
+Once the containers are running and the database has been initialized, the application can be accessed at:
+
+```text
+http://localhost:8080
+```
+
+Nginx receives requests on port 8080 and forwards them to the application service running internally on port 3000.
+
+### 8.9 Local Testing and Verification
+
+The following checks can be performed to verify the local application.
+
+#### Container Status
+
+```bash
+docker compose ps
+```
+
+Verify that all required containers are running.
+
+#### Application Readiness
+
+```bash
+curl -i http://localhost:8080/readyz
+```
+
+A successful readiness response indicates that the application is ready to receive requests.
+
+#### PostgreSQL Connectivity
+
+```bash
+docker compose exec db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+#### Redis Connectivity
+
+```bash
+docker compose exec redis redis-cli ping
+```
+
+Expected response:
+
+```text
+PONG
+```
+
+## 9. Deployment Information
+
+### 9.1 Live Application
+
+**Application URL:** https://147-182-144-178.sslip.io
+
+**Cloud Provider:** DigitalOcean
+
+**Orchestration Platform:** Docker Swarm
+
+**Application Registry:** DigitalOcean Container Registry
+
+### 9.2 Cloud Infrastructure
+
+The production deployment consists of two DigitalOcean Droplets connected through a private network.
+
+| Component | Responsibility |
+|---|---|
+| Manager Droplet | Swarm cluster management and service scheduling |
+| Worker Droplet | Additional container execution resources |
+| Block Storage Volume | Persistent PostgreSQL storage |
+| Container Registry | Storage and distribution of application images |
+| Docker Overlay Network | Communication between distributed services |
+
+## 10. AI Assistance & Verification
+
+Add summary here.
+
+Additional examples of AI assistance, limitations, and technical verification are documented in [ai-session.md](ai-session.md).
+
+## 11. Individual Contributions
+
+### 11.1 Pete Chen — Database and Inventory Operations
+
+Add here.
+
+### 11.2 Justin Zhang — Backend and Security
+
+Add here.
+
+### 11.3 Yutao Fu — Frontend and Real-Time Communication
+
+Add here.
+
+### 11.4 Zavi Jawaid — Containerization and Cloud Deployment
+
+Add here.
+
+### 11.5 Shared Contributions
+
+All team members contributed to application integration, debugging, project coordination, testing, presentation preparation, and final project documentation.
+
+## 12. Lessons Learned and Concluding Remarks
+
+Add conclusion here.
+
+## 13. Video Demo
+
+The following video demonstrates the application functionality, inventory management workflows, cloud deployment, persistent storage, and Docker Swarm orchestration.
+
+**Video Demo URL:** [Insert video link here]
+
+## 14. References
+
+- [ECE1779 Course Project Guidelines](https://www.eecg.utoronto.ca/~cying/courses/ece1779-cloud/project/handout/)
+- [Docker Documentation](https://docs.docker.com/)
+- [Docker Swarm Documentation](https://docs.docker.com/engine/swarm/)
+- [Docker Compose Documentation](https://docs.docker.com/compose/)
+- [DigitalOcean Documentation](https://docs.digitalocean.com/)
+- [PostgreSQL Documentation](https://www.postgresql.org/docs/)
+- [Redis Documentation](https://redis.io/docs/)
+- [Socket.IO Documentation](https://socket.io/docs/v4/)
+- [Nginx Documentation](https://nginx.org/en/docs/)
