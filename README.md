@@ -315,19 +315,28 @@ Docker must be running before starting the application.
 
 ```text
 ece1779-inventory-manager/
-├── backend/
-├── db/
-├── docs/
-├── frontend/
-├── images/
-├── nginx/
-├── .env.example
-├── .gitignore
+├── README.md
+├── ai-session.md
 ├── compose.yaml
 ├── swarm.yaml
-├── Project Proposal.md
-├── ai-session.md
-└── README.md
+├── .env.example
+├── .gitignore
+├── backend/
+├── frontend/
+├── db/
+├── nginx/
+├── docs/
+│   ├── api.md
+│   ├── real-time-updates.md
+│   ├── project-proposal.md
+│   └── presentation/
+│       └── Inventory_Manager.pptx
+└── images/
+    ├── architecture.png
+    └── screenshots/
+        ├── login.png
+        ├── inventory.png
+        └── ...
 ```
 
 | Directory/File | Description |
