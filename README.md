@@ -145,11 +145,11 @@ DigitalOcean also provides built-in monitoring for both the Docker Swarm manager
 
 **Manager Droplet Monitoring**
 
-![Manager Droplet Monitoring](screenshots/droplet_manager.png)
+![Manager Droplet Monitoring](images/screenshots/droplet_manager.png)
 
 **Worker Droplet Monitoring**
 
-![Worker Droplet Monitoring](screenshots/droplet_worker.png)
+![Worker Droplet Monitoring](images/screenshots/droplet_worker.png)
 
 ## 6. Application Features
 
