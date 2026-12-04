@@ -141,7 +141,15 @@ The application readiness endpoint provides an additional mechanism for determin
 curl -i https://147-182-144-178.sslip.io/readyz
 ```
 
-*TODO: Describe the final DigitalOcean monitoring dashboard, configured alerts, alert thresholds, and include screenshots.*
+DigitalOcean also provides built-in monitoring for both the Docker Swarm manager and worker Droplets:
+
+**Manager Droplet Monitoring**
+
+![Manager Droplet Monitoring](screenshots/droplet_manager.png)
+
+**Worker Droplet Monitoring**
+
+![Worker Droplet Monitoring](screenshots/droplet_worker.png)
 
 ## 6. Application Features
 
@@ -619,7 +627,12 @@ TODO Add here.
 
 ### 11.4 Zavi Jawaid — Containerization and Cloud Deployment
 
-TODO Add here.
+- **Docker containerization:** Configured the Docker-based deployment environment for the application, including the backend, PostgreSQL, Redis, and Nginx services. Configured Docker Compose for local development and integration testing.
+- **Cloud infrastructure and deployment:** Provisioned two DigitalOcean Droplets and configured a Docker Swarm cluster consisting of a manager and worker node. Created the Swarm deployment configuration and deployed two application replicas to support scalability and service availability. Configured the DigitalOcean Container Registry for storing and distributing application images across the cluster.
+- **Reverse proxy and HTTPS:** Configured Nginx as a reverse proxy to route incoming requests to the application service. Configured HTTPS and the necessary forwarding headers to support secure communication and resolve authentication session issues in the production environment.
+- **Persistent storage and database setup:** Provisioned and attached a DigitalOcean Volume to provide persistent storage for PostgreSQL. Executed database migrations in the cloud environment and verified that application data persisted across container restarts.
+- **Deployment testing and monitoring:** Verified application accessibility, service readiness, replica status, and database persistence. Troubleshot container registry authentication, service deployment, and database connectivity issues. Used DigitalOcean's monitoring dashboard to observe resource utilization across both Droplets.
+- **Documentation:** Documented the cloud infrastructure, Docker Swarm architecture, deployment process, and monitoring setup in the project README.
 
 ### 11.5 Shared Contributions
 
@@ -649,7 +662,7 @@ We set out to replace a shared spreadsheet with a small system people can trust.
 
 The following video demonstrates the application functionality, inventory management workflows, cloud deployment, persistent storage, and Docker Swarm orchestration.
 
-**Video Demo URL:** [TODO: Insert video link here]
+**Video Demo URL:** [Watch Project Demo](video/Project_Demo_Video.mp4)
 
 ## 14. References
 
