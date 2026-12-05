@@ -728,8 +728,6 @@ The production deployment consists of two DigitalOcean Droplets connected throug
 
 ## 10. AI Assistance & Verification
 
-TODO Add summary here.
-
 We used AI to explore architectural choices, responsibilities and business logic of backend APIs, database schema improvements and security loopholes, and assist with testing and debugging.
 
 One limitation in the AI-generated recommended logic of backend APIs was found in the stock operation "Reorder thresholds". The suggested configuration was that manager could only set configure reorder thresholds after stock had been received. During user testing, we found this restriction counterintuitive because managers may want to set reorder thresholds when planning what to stock. Instead of following the suggested guideline, we decided to have the backend to support setting thresholds before the first delivery, which better reflects how they plan and manage inventory.
