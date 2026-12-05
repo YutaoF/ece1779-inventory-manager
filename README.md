@@ -78,7 +78,7 @@ PostgreSQL is the primary source of truth for the application. It stores persist
 
 ### 5.5 Redis and Real-Time Communication
 
-Redis supports communication between the application replicas. When an inventory operation occurs, Socket.IO and Redis allow notifications to be distributed across application instances. Connected clients can then retrieve updated inventory information without requiring a manual page refresh.Redis is not the primary inventory database. PostgreSQL remains responsible for maintaining authoritative inventory records.
+Redis supports communication between the application replicas. When an inventory operation occurs, Socket.IO and Redis allow notifications to be distributed across application instances. Connected clients can then retrieve updated inventory information without requiring a manual page refresh. Redis is not the primary inventory database. PostgreSQL remains responsible for maintaining authoritative inventory records.
 
 ### 5.6 Persistent Storage
 
@@ -238,7 +238,7 @@ Production credentials are supplied through Docker Swarm secrets rather than bei
 
 Open **https://147-182-144-178.sslip.io** in a web browser. Every page except the login page requires an account.
 
-There is no self-registration. Accounts are created by an administrator (see [7.10](#710-creating-user-accounts-administrator)). Each account has one of two roles:
+There is no self-registration. Accounts are created by an administrator (see [7.10](#710-creating-user-accounts-administrator)). Each account has one of two roles: Manager or Staff.
 
 ### 7.2 Logging In and Out
 
@@ -291,7 +291,7 @@ Each operation either completes fully or not at all. For example, a transfer alw
 1. In **Reorder Threshold**, choose a **Product** and **Location**.
 2. Enter a **Threshold** and select **Save Threshold**. Leave the field blank to clear the threshold.
 
-Setting a threshold does not change any quantities or history. It only decides when the pair counts as **Low Stock** on the dashboard.
+Setting a threshold keeps existing quantities unchanged and creates no movement history. If the product-location pair is not yet tracked, it creates a record with a quantity of zero. The threshold determines when positive stock counts as **Low Stock**; zero stock counts as **Out of Stock**.
 
 ![Reorder threshold form](images/screenshots/threshold.png)
 
