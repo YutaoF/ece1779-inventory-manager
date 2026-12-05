@@ -238,7 +238,7 @@ Production credentials are supplied through Docker Swarm secrets rather than bei
 
 Open **https://147-182-144-178.sslip.io** in a web browser. Every page except the login page requires an account.
 
-There is no self-registration. Accounts are created by an administrator (see [7.11](#711-creating-user-accounts)). Each account has one of two roles:
+There is no self-registration. Accounts are created by an administrator (see [7.10](#710-creating-user-accounts-administrator)). Each account has one of two roles:
 
 ### 7.2 Logging In and Out
 
@@ -343,7 +343,7 @@ curl -b cookies.txt -H 'Content-Type: application/json' \
   -d '{"name":"Ottawa Store","description":"Second retail location"}' $URL/api/locations
 ```
 
-New products and locations appear in the app's dropdowns immediately. A new product shows up in the Inventory table once it has stock or a threshold at a location.
+Refresh the page to see new products and locations in the Reorder Threshold dropdowns. The other stock-operation forms still use the fixed demo products and locations. A new product shows up in the Inventory table once it has stock or a threshold at a location.
 
 | Task | Request |
 |---|---|
@@ -435,6 +435,14 @@ For Linux or macOS:
 cp .env.example .env
 ```
 
+For Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open the copied `.env` file, replace the placeholder values for `POSTGRES_PASSWORD` and `SESSION_SECRET`, and save the file before starting the containers.
+
 Configure the required environment variables in the `.env` file.
 
 The main configuration variables include:
@@ -477,9 +485,23 @@ View logs for all services:
 docker compose logs -f
 ```
 
-### 8.6 Database Initialization
+### 8.6 Database Initialization and Accounts
 
 PostgreSQL runs as a separate Docker container. Database schema and migration files are stored in the `db/` directory. The database must be initialized using the provided migration scripts before the application can be used.
+
+From the repository root, copy the migration files into the database container:
+
+```bash
+docker compose cp db db:/tmp/db
+```
+
+Apply the database migrations:
+
+```bash
+docker compose exec db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/db/migrate.sql'
+```
+
+On a fresh database, the output should show migrations 001 and 002 being applied and end with `COMMIT`. Rerunning this command skips migrations that have already been applied.
 
 Access the PostgreSQL container using:
 
@@ -499,7 +521,89 @@ The following command can be used within PostgreSQL to inspect the available tab
 \dt
 ```
 
-*TODO: Insert the exact migration commands required to initialize a fresh database and create the initial Manager and Staff accounts.*
+After inspecting the tables, enter `\q` to leave PostgreSQL, then `exit` to leave the container shell and return to your host terminal.
+
+Create the initial Manager and Staff accounts from the repository root:
+
+```bash
+docker compose exec app node scripts/create-user.js --email manager@example.com --name "Test Manager" --role manager
+docker compose exec app node scripts/create-user.js --email staff@example.com --name "Test Staff" --role staff
+```
+
+Each command prints a generated password once. Save it for logging in. Run these commands once for each new account.
+
+Migrations do not create products, locations, or stock records, so the Inventory table and Movement History will initially be empty.
+
+#### Initial Demo Data
+
+The stock-operation forms currently use predefined product and location IDs. To test these forms on a fresh database, create the following demo records in the order shown:
+
+| Record | ID | Name |
+|---|---|---|
+| Product | 1 | iPhone (A001) |
+| Product | 2 | iPad (A002) |
+| Product | 3 | MacBook Air (A003) |
+| Product | 4 | AirPods (A004) |
+| Location | 1 | Main Warehouse |
+| Location | 2 | Toronto Store |
+
+Run the following commands in Windows PowerShell from your host terminal. Use the same PowerShell session for all commands.
+
+First, sign in using the Manager account created above. When prompted, enter its generated password:
+
+```powershell
+$credential = Get-Credential -UserName "manager@example.com" -Message "Enter the test manager password"
+
+$loginBody = @{
+    email = $credential.UserName
+    password = $credential.GetNetworkCredential().Password
+} | ConvertTo-Json
+
+Invoke-RestMethod -Uri "http://localhost:8080/api/auth/login" -Method Post -ContentType "application/json" -Body $loginBody -SessionVariable testSession
+```
+
+Create the category:
+
+```powershell
+$category = Invoke-RestMethod -Uri "http://localhost:8080/api/categories" -Method Post -ContentType "application/json" -Body '{"name":"Electronics"}' -WebSession $testSession
+```
+
+Create the demo products in order:
+
+```powershell
+$demoProducts = @(
+    @{ sku = "A001"; name = "iPhone" }
+    @{ sku = "A002"; name = "iPad" }
+    @{ sku = "A003"; name = "MacBook Air" }
+    @{ sku = "A004"; name = "AirPods" }
+)
+
+foreach ($product in $demoProducts) {
+    $body = @{
+        sku = $product.sku
+        name = $product.name
+        categoryId = [string]$category.category.id
+    } | ConvertTo-Json
+
+    $result = Invoke-RestMethod -Uri "http://localhost:8080/api/products" -Method Post -ContentType "application/json" -Body $body -WebSession $testSession
+    $result.product
+}
+```
+
+Create the demo locations in order:
+
+```powershell
+foreach ($locationName in @("Main Warehouse", "Toronto Store")) {
+    $body = @{ name = $locationName } | ConvertTo-Json
+
+    $result = Invoke-RestMethod -Uri "http://localhost:8080/api/locations" -Method Post -ContentType "application/json" -Body $body -WebSession $testSession
+    $result.location
+}
+```
+
+Run these commands once on a fresh database, and check that the product and location IDs match the table above.
+
+To check that everything works, refresh the page and receive 10 iPhones at Main Warehouse using the Receive Stock form. You should see 10 in the Inventory table and a new Receive entry in Movement History.
 
 ### 8.7 Local Persistent Storage
 
@@ -527,7 +631,16 @@ Stopping the application using the following command preserves the named volumes
 docker compose down
 ```
 
+Restart the application:
+
+```bash
+docker compose up -d
+```
+
+Log in again and verify that previously created accounts, inventory quantities, and movement history are still available.
+
 **Warning:** Running `docker compose down -v` removes the associated named volumes and may permanently delete local database records.
+
 
 ### 8.8 Accessing the Local Application
 
@@ -558,6 +671,18 @@ curl -i http://localhost:8080/readyz
 ```
 
 A successful readiness response indicates that the application is ready to receive requests.
+
+For Windows PowerShell:
+
+```powershell
+curl.exe -i http://localhost:8080/readyz
+```
+
+After the database migrations have completed, the endpoint should return HTTP `200 OK` with the following response:
+
+```json
+{"status":"ready","schemaVersion":2}
+```
 
 #### PostgreSQL Connectivity
 
