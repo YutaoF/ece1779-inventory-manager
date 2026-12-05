@@ -11,7 +11,8 @@ loopholes, missing business rules, or edge cases? Can you also help extend
 the required business logic for the interaction between the frontend dashboard and reorder threshold
 management (backend only)?
  
-### AI Response
+### AI Response (Summary)
+
 The AI reviewed my design, saying they are basically covering all required logics (tons of words here omitted).
  
 The AI recommended managing reorder thresholds independently for each
@@ -22,7 +23,7 @@ record did not exist, the API would return a 404 error. The AI also
 suggested restricting threshold management to managers and preventing
 negative threshold values.
  
-### What Your Team Did With It
+### What Our Team Did With It
 The words recognizing my clean design of the backend APIs is useful ^^.
 But the suggestions for stock operation "reorder threshold" was misleading:
 
