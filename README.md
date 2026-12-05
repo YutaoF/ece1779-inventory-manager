@@ -758,7 +758,12 @@ Additional examples of AI assistance, limitations, and technical verification ar
 
 ### 11.3 Yutao Fu — Frontend and Real-Time Communication
 
-TODO Add here.
+
+- **Frontend development:** Built the React interface for login and logout, the stock dashboard, inventory table, stock operations, reorder thresholds, and movement history. Organized the page into clear sections and adjusted the styling, spacing, and tables to make the information easier to read. Added dashboard counts and expandable details so users could quickly check low-stock and out-of-stock items.
+- **API integration and user feedback:** Connected the frontend forms to the backend APIs for receiving, issuing, transferring, and correcting stock. Added confirmation and error messages so users could understand the result of each action, including rejected operations when there was not enough stock. 
+- **Search and permissions:** Added search by product name or SKU and filtering by location to help users find inventory records. Used the signed-in user's role to show stock correction and threshold controls only to managers, while keeping daily stock operations available to both managers and staff.
+- **Real-time updates:** Helped connect real-time notifications to the frontend so changes triggered fresh API requests and updated the inventory table, dashboard counts, and movement history. Tested the workflow across separate browser sessions to check that another user's changes appeared without a manual refresh.
+- **Documentation:** Validated the existing local Docker Compose setup using a fresh repository clone and separate Docker volumes. Checked database migrations, manager and staff account creation, demo-data setup, and stock receipt. Recreated the containers and confirmed that accounts, stock quantities, and movement history were still available. Added the missing setup steps and Windows PowerShell commands to the Development Guide based on the test results.
 
 ### 11.4 Zavi Jawaid — Containerization and Cloud Deployment
 
