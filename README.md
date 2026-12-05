@@ -14,7 +14,7 @@ Fall 2026 | Final Project Report
 
 ## 2. Motivation
 
-Inventory management is an important part of many businesses, warehouses, and retail operations. Traditional inventory management methods, such as spreadsheets and manual records, can lead to inconsistent inventory information, inaccurate stock quantities, and difficulties coordinating between multiple users. These problems become more significant when multiple employees manage inventory across different locations. Without a centralized system, users may work with outdated information or perform conflicting stock operations. The Cloud Inventory Manager addresses these problems by providing a centralized, cloud-based application that allows users to manage products, track stock quantities, perform inventory operations, and monitor inventory changes. Beyond the application itself, this project provides an opportunity to explore cloud computing concepts such as containerization, service orchestration, persistent storage, load balancing, real-time communication, monitoring, and application security.
+Spreadsheets and manual records can leave employees working with outdated stock counts, especially across multiple locations. We chose this project to address those coordination problems through a centralized application for managing products, stock operations, and inventory history. It also let us apply cloud computing concepts to a practical system requiring persistent storage, concurrent access, real-time updates, and secure deployment.
 
 ## 3. Objectives
 
@@ -66,19 +66,19 @@ The application follows a multi-tier architecture consisting of a frontend, back
 
 ### 5.2 Nginx Reverse Proxy
 
-Nginx acts as the gateway between users and the application service. Incoming requests are forwarded to the replicated application service through the Docker Swarm network. Nginx also supports WebSocket connection forwarding, allowing real-time communication between clients and application replicas. The reverse proxy provides a centralized entry point without requiring users to communicate directly with individual application containers.
+Nginx provides a single entry point, forwarding HTTP requests and WebSocket connections to the replicated application service through the Docker Swarm network.
 
 ### 5.3 Application Service
 
-The application service contains the React frontend and Express backend. The backend handles authentication, authorization, inventory operations, database communication, and real-time notifications. Two application replicas are configured in the Docker Swarm deployment. Incoming requests are distributed between these replicas using Docker Swarm's built-in service load balancing. This allows the application tier to handle multiple users and continue operating if an individual application container fails, provided that the remaining infrastructure is available.
+The React frontend and Express backend run in two application replicas. Express handles authentication, authorization, inventory operations, database access, and notifications. Swarm distributes requests between replicas, allowing service to continue after one application container fails, provided the remaining infrastructure is available.
 
 ### 5.4 PostgreSQL Database
 
-PostgreSQL is the primary source of truth for the application. It stores persistent information such as user accounts, products, inventory quantities, storage locations, and stock movement records. Database transactions are used to maintain consistency during inventory operations. For example, transferring stock between two locations requires updating both locations as part of a single transaction. PostgreSQL was selected because it provides relational data management, transaction support, and mechanisms for maintaining data integrity.
+PostgreSQL stores authoritative user, product, location, inventory, and movement records. We selected it for relational constraints and transaction support: a stock transfer updates both locations in one transaction, preventing partial changes.
 
 ### 5.5 Redis and Real-Time Communication
 
-Redis supports communication between the application replicas. When an inventory operation occurs, Socket.IO and Redis allow notifications to be distributed across application instances. Connected clients can then retrieve updated inventory information without requiring a manual page refresh. Redis is not the primary inventory database. PostgreSQL remains responsible for maintaining authoritative inventory records.
+Redis distributes Socket.IO notifications between application replicas so connected clients can retrieve updated inventory without refreshing manually. PostgreSQL remains the source of truth; Redis carries notifications rather than authoritative stock records.
 
 ### 5.6 Persistent Storage
 
@@ -153,70 +153,26 @@ DigitalOcean also provides built-in monitoring for both the Docker Swarm manager
 
 ## 6. Application Features
 
-### 6.1 User Authentication and Authorization
+### 6.1 Core Features
 
-The application supports individual user accounts with Manager and Staff roles. Authentication restricts application access to authorized users, while role-based authorization controls which operations each user is permitted to perform. Managers have access to administrative operations, while Staff users primarily perform daily inventory management tasks.
-
-### 6.2 Product Management
-
-The application provides functionality for managing inventory products.
-
-Product information includes attributes such as:
-
-- Stock Keeping Unit (SKU)
-- Product name
-- Category
-- Description
-- Stock information
-
-Products can be managed by the manager through the API, allowing users to maintain a centralized inventory catalogue.
-
-### 6.3 Location Management
-
-The system supports tracking inventory across multiple storage locations. Instead of maintaining only a single quantity for each product, inventory quantities are associated with individual locations. This allows users to determine where products are stored and transfer inventory between locations.
-
-### 6.4 Stock Operations
-
-The application supports several types of inventory operations:
-
-| Operation | Description |
+| Feature | Function and benefit |
 |---|---|
-| Receive | Increase stock at a location |
-| Issue | Remove stock from a location |
-| Transfer | Move stock between locations |
-| Correction | Adjust an incorrect inventory quantity |
+| Authentication and roles | Individual Manager and Staff accounts restrict access and separate administrative permissions from daily stock operations. |
+| Product management | Managers maintain SKUs, names, categories, and descriptions through the API, providing a shared inventory catalogue. |
+| Location management | Inventory is tracked per product and location, allowing users to locate and transfer stock. |
+| Stock operations | Receive, issue, transfer, and correction operations update PostgreSQL transactionally to preserve consistent balances. |
+| Movement history | An append-only record of stock changes supports accountability and investigation of discrepancies. |
+| Dashboard and search | Product search, location filters, and low-stock and out-of-stock counts help users identify items needing attention. |
 
-Inventory operations are processed by the backend and recorded in PostgreSQL. Database transactions help prevent inconsistent inventory quantities during operations involving multiple database updates.
+### 6.2 Advanced Features
 
-### 6.5 Stock Movement History
+**Real-time updates:** Socket.IO and Redis distribute inventory notifications across application replicas. Connected users retrieve current stock and movement history without manually refreshing.
 
-Stock movement history provides a record of inventory changes. Users can review previous operations to understand how inventory quantities have changed over time. Maintaining historical records improves accountability and helps identify inventory discrepancies.
+**Security:** Authentication, backend role checks, password hashing, HTTPS, and internal PostgreSQL/Redis networking protect access and data. Production credentials are supplied through Docker Swarm secrets.
 
-### 6.6 Inventory Dashboard and Search
+The User Guide below explains how to use each feature.
 
-The inventory dashboard provides users with an overview of inventory information and stock availability. Search and filtering functionality helps users locate products and identify inventory items that require attention.
-
-### 6.7 Real-Time Inventory Updates
-
-Real-time communication is one of the advanced features implemented in the project. Socket.IO enables communication between the server and connected clients, while Redis supports notification distribution between application replicas. When inventory information changes, other connected users can receive notifications and retrieve the updated information without manually refreshing the page.
-
-### 6.8 Security Enhancements
-
-Security is the second major advanced feature of the project.
-
-The system incorporates security mechanisms including:
-
-- User authentication.
-- Role-based access control.
-- Password hashing.
-- HTTPS communication.
-- Docker Swarm secrets for production credentials.
-- Internal networking for PostgreSQL and Redis.
-- Backend authorization checks.
-
-Production credentials are supplied through Docker Swarm secrets rather than being directly embedded in the deployment configuration.
-
-### 6.9 Course Requirement Mapping
+### 6.3 Course Requirement Mapping
 
 | Course Requirement | Project Implementation |
 |---|---|
@@ -377,32 +333,6 @@ The following software is required for local development:
 Docker must be running before starting the application.
 
 ### 8.2 Repository Structure
-
-```text
-ece1779-inventory-manager/
-├── README.md
-├── ai-session.md
-├── compose.yaml
-├── swarm.yaml
-├── .env.example
-├── .gitignore
-├── backend/
-├── frontend/
-├── db/
-├── nginx/
-├── docs/
-│   ├── api.md
-│   ├── real-time-updates.md
-│   ├── project-proposal.md
-│   └── presentation/
-│       └── Inventory_Manager.pptx
-└── images/
-    ├── architecture.png
-    └── screenshots/
-        ├── login.png
-        ├── inventory.png
-        └── ...
-```
 
 | Directory/File | Description |
 |---|---|
@@ -716,15 +646,7 @@ PONG
 
 ### 9.2 Cloud Infrastructure
 
-The production deployment consists of two DigitalOcean Droplets connected through a private network.
-
-| Component | Responsibility |
-|---|---|
-| Manager Droplet | Swarm cluster management and service scheduling |
-| Worker Droplet | Additional container execution resources |
-| Block Storage Volume | Persistent PostgreSQL storage |
-| Container Registry | Storage and distribution of application images |
-| Docker Overlay Network | Communication between distributed services |
+Two DigitalOcean Droplets communicate through a private network. Section 5 describes their Swarm roles, service layout, persistent storage, and monitoring.
 
 ## 10. AI Assistance & Verification
 
