@@ -255,16 +255,22 @@ describe('/api/inventory with PostgreSQL', () => {
     assert.deepEqual(await readInventory(staff.cookie, pair), before);
   });
 
-  it('requires a tracked pair and excludes archived items from status filters and threshold edits', async () => {
+  it('tracks stock before the first receipt and excludes archived items from status filters and threshold edits', async () => {
     const { cookie } = await signIn('manager');
     const { productId, locationId } = await createStockFixture(db.pool);
     const pair = { productId, locationId };
     const body = { reorderThreshold: 2 };
-    await assertError(await patchThreshold(pair, body, cookie), 404, 'not_found');
     assert.deepEqual(await readInventory(cookie, pair), { inventory: [] });
+    const response = await patchThreshold(pair, body, cookie);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ...pair, reorderThreshold: 2 });
+    const { inventory: initial } = await readInventory(cookie, pair);
+    assert.equal(initial.length, 1);
+    assert.equal(initial[0].quantity, 0);
+    assert.equal(initial[0].reorderThreshold, 2);
+    assert.equal(initial[0].stockStatus, 'out_of_stock');
 
     assert.equal((await post('/api/stock-operations/receive', { ...pair, quantity: 2 }, cookie)).status, 200);
-    assert.equal((await patchThreshold(pair, body, cookie)).status, 200);
     await db.pool.query('UPDATE locations SET archived_at = now() WHERE id = $1', [locationId]);
     await assertError(await patchThreshold(pair, { reorderThreshold: null }, cookie), 409, 'location_archived');
     assert.deepEqual(await readInventory(cookie, { ...pair, stockStatus: 'low' }), { inventory: [] });
