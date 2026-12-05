@@ -605,13 +605,25 @@ The production deployment consists of two DigitalOcean Droplets connected throug
 
 TODO Add summary here.
 
+We used AI to explore architectural choices, responsibilities and business logic of backend APIs, database schema improvements and security loopholes, and assist with testing and debugging.
+
+One limitation in the AI-generated recommended logic of backend APIs was found in the stock operation "Reorder thresholds". The suggested configuration was that manager could only set configure reorder thresholds after stock had been received. During user testing, we found this restriction counterintuitive because managers may want to set reorder thresholds when planning what to stock. Instead of following the suggested guideline, we decided to have the backend to support setting thresholds before the first delivery, which better reflects how they plan and manage inventory.
+
+We verified correctness through PostgreSQL integration tests, concurrency and rollback tests, cross-replica communication tests, and manual inspection of API responses and application logs.
+
+
 Additional examples of AI assistance, limitations, and technical verification are documented in [ai-session.md](ai-session.md).
 
 ## 11. Individual Contributions
 
 ### 11.1 Pete Chen — Database and Inventory Operations
 
-TODO Add here.
+- **Database design and migrations** — Designed the PostgreSQL database schema and implemented versioned migrations, relational constraints, indexes, and append-only stock movement history to maintain data integrity.
+- **Stock operations** — Implemented receiving, issuing, transferring, and correcting stock. Used database transactions, row-level locking, and request deduplication to prevent inconsistent balances, negative inventory, and duplicate stock changes.
+- **Backend API design and implementation** — Developed APIs for product, category, and location management, inventory searches, movement history, low-stock monitoring, and reorder threshold configuration.
+- **Real-time communication and security** — Contributed to integrating Socket.IO with Redis for cross-replica inventory updates. Helped with WebSocket origin validation, session verification, and automatic inventory refresh after reconnection.
+- **Testing and verification** — Developed PostgreSQL integration tests covering concurrent stock operations, transaction rollbacks, permission enforcement, request retries, and cross-replica notifications.
+- **Documentation** — Documented the database schema, stock operation business logic, API request and response contracts, and real-time update mechanisms to support frontend integration.
 
 ### 11.2 Justin Zhang — Backend Foundation, Authentication and Integration
 
